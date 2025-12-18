@@ -1,0 +1,424 @@
+import java.awt.*;
+import java.awt.event.*;
+import java.util.ArrayList;
+import javax.swing.*;
+
+public class MemorySequenceGame extends JFrame implements ActionListener
+{
+	//Start Components
+	private JPanel startScreen;
+	private JTextArea instructions;
+	private final JButton begin;
+	
+	//Main Game Components
+	private int gamePhase = 0; // 0 is start screen, 1 is game phase, 2 is end screen
+	private JPanel gameScreen;
+	private ArrayList<String> colorOrder;
+	private ArrayList<String> playerInput;
+	private final Font scoreFont = new Font("Times New Roman", Font.BOLD, 48);
+	private int scoreCount;
+	private JLabel score;
+	private JButton colorFrame;
+	private JTextField userPattern;
+	private final Font colorFont = new Font("Serif", Font.BOLD, 48);
+	private final Font textFont = new Font("Serif", Font.PLAIN, 28);
+	private final Font textFont2 = new Font("Serif", Font.PLAIN, 24);
+	private final JButton red;
+	private final JButton blue;
+	private final JButton green;
+	private final JButton yellow;
+	private boolean isShowingSequence = false;
+	private Timer sequenceTimer;
+    private int sequenceIndex = 0;
+	
+	//End Components
+	private JPanel endScreen;
+	private JLabel userPerformance;
+	private JTextArea askingUser;
+	private JTextField playAgain;
+	private final JButton enter;
+	
+	public MemorySequenceGame() 
+	{
+		//Size and Layout
+		super("Memory Sequence Game");
+		setLayout(new BorderLayout());
+		setResizable(false);
+		setLocation(150,50);
+		setSize(1200,750);
+		setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+		
+		//Start Screen
+		startScreen = new JPanel(new GridLayout(2,1,10,10));
+		//Start Message
+		instructions = new JTextArea(
+			    "                                                     Welcome to Memory Sequence Game\n\n\n"
+			  + "The computer will show you an order of colors that you will have to remember.\n\n"
+			  + "Every round the number of colors in the order will increase by 1.\n\n"
+			  + "Press the start button to begin. Good Luck!");
+		instructions.setLineWrap(true);
+		instructions.setWrapStyleWord(true);
+		instructions.setFont(textFont);
+		instructions.setEditable(false);
+		startScreen.add(instructions);
+		
+		//Button to start game
+		begin = new JButton("Start");
+		begin.setBackground(Color.GREEN);
+		begin.setFont(colorFont);
+		begin.addActionListener(this);
+		startScreen.add(begin);
+		
+		//Transition to Game Screen
+		
+		
+		//Game Screen
+		gameScreen = new JPanel(new FlowLayout());
+		
+		//Keeping track of User Score
+		scoreCount = 0;
+		score = new JLabel("Score: " + scoreCount);
+		score.setPreferredSize(new Dimension(350, 200));
+		score.setFont(scoreFont);
+		gameScreen.add(score);
+		
+		//Shows the order of the colors
+		colorFrame = new JButton("");
+		colorFrame.setBackground(Color.BLACK);
+		colorFrame.setPreferredSize(new Dimension(200, 200));
+		gameScreen.add(colorFrame);
+		
+		//Shows entirety of user's input pattern
+		userPattern = new JTextField(65);
+		userPattern.setFont(textFont2);
+		userPattern.setEditable(false);
+		gameScreen.add(userPattern);
+		
+		//Buttons of colors
+		//Red
+		red = new JButton("Red");
+		red.setBackground(Color.RED);
+		red.setPreferredSize(new Dimension(400, 200));
+		red.setFont(colorFont);
+		red.setForeground(Color.BLACK);
+		gameScreen.add(red);
+		
+		//Blue
+		blue = new JButton("Blue");
+		blue.setBackground(Color.BLUE);
+		blue.setPreferredSize(new Dimension(400, 200));
+		blue.setFont(colorFont);
+		blue.setForeground(Color.BLACK);
+		gameScreen.add(blue);
+		
+		//Green
+		green = new JButton("Green");
+		green.setBackground(Color.GREEN);
+		green.setPreferredSize(new Dimension(400, 200));
+		green.setFont(colorFont);
+		green.setForeground(Color.BLACK);
+		gameScreen.add(green);
+		
+		//Yellow
+		yellow = new JButton("Yellow");
+		yellow.setBackground(Color.YELLOW);
+		yellow.setPreferredSize(new Dimension(400, 200));
+		yellow.setFont(colorFont);
+		yellow.setForeground(Color.BLACK);
+		gameScreen.add(yellow);
+		
+		// adding action listener to color buttons
+		red.addActionListener(this);
+		blue.addActionListener(this);
+		yellow.addActionListener(this);
+		green.addActionListener(this);
+		// initializing color order
+		colorOrder = new ArrayList<String>();
+		//Transition to End Screen
+		
+		//End Screen
+		endScreen = new JPanel(new GridLayout(2,2,10,10));
+		
+		askingUser = new JTextArea("Would you like to play again? \n\nType \"yes\" or \"no\" the area Below");
+		askingUser.setFont(colorFont);
+		askingUser.setLineWrap(true);
+		askingUser.setWrapStyleWord(true);
+		askingUser.setEditable(false);
+		askingUser.setOpaque(false);
+		endScreen.add(askingUser);
+		
+		userPerformance = new JLabel("Score: " + scoreCount);
+		userPerformance.setFont(scoreFont);
+		endScreen.add(userPerformance);
+		
+		playAgain = new JTextField("");
+		playAgain.setFont(textFont);
+		endScreen.add(playAgain);
+		
+		enter = new JButton("Enter");
+		enter.setBackground(Color.GREEN);
+		enter.setFont(colorFont);
+		endScreen.add(enter);
+		
+		add(startScreen);
+	}
+	
+	@Override
+    public void actionPerformed(ActionEvent e) 
+	{
+        if(gamePhase == 0) // start screen
+        {
+            if(e.getSource() == begin) 
+            {
+                System.out.println("game started");
+                // removing start screen and adding game screen
+                startScreen.setVisible(false);
+                remove(startScreen);
+                add(gameScreen);
+                gameScreen.setVisible(true);
+                gamePhase = 1;
+                
+                // Initialize game
+                colorOrder = new ArrayList<>();
+                playerInput = new ArrayList<>();
+                scoreCount = 0;
+                score.setText("Score: " + scoreCount);
+                userPattern.setText("");
+                
+                // Start first round
+                startNewRound();
+                
+                revalidate();
+                repaint();
+            }
+        }
+        else if(gamePhase == 1) 
+        {
+            // Handle color button clicks during player's turn
+            if(!isShowingSequence) 
+            {
+                if(e.getSource() == red) 
+                {
+                    handlePlayerInput("r");
+                }
+                else if(e.getSource() == blue) 
+                {
+                    handlePlayerInput("b");
+                }
+                else if(e.getSource() == green) 
+                {
+                    handlePlayerInput("g");
+                }
+                else if(e.getSource() == yellow) 
+                {
+                    handlePlayerInput("y");
+                }
+            }
+        }
+        else if(gamePhase == 2) 
+        {
+            if(e.getSource() == enter) 
+            {
+                String response = playAgain.getText().trim().toLowerCase();
+                if(response.equalsIgnoreCase("yes")) 
+                {
+                    // Restart game
+                    endScreen.setVisible(false);
+                    remove(endScreen);
+                    add(gameScreen);
+                    gameScreen.setVisible(true);
+                    gamePhase = 1;
+                    
+                    // Reset game
+                    colorOrder = new ArrayList<>();
+                    playerInput = new ArrayList<>();
+                    scoreCount = 0;
+                    score.setText("Score: " + scoreCount);
+                    userPattern.setText("");
+                    
+                    startNewRound();
+                    
+                    revalidate();
+                    repaint();
+                }
+                else if(response.equalsIgnoreCase("no")) 
+                {
+                    System.exit(0);
+                }
+            }
+        }
+    }
+    
+	private void startNewRound() 
+	{
+	    // Add new random color to sequence
+	    int c = (int)(Math.random() * 4); 
+	    
+	    if(c == 0) 
+	    {
+	        colorOrder.add("r");
+	    }
+	    else if(c == 1) 
+	    {
+	        colorOrder.add("b");
+	    }
+	    else if(c == 2)
+	    {
+	        colorOrder.add("g");
+	    }
+	    else // if(c == 3)
+	    {
+	        colorOrder.add("y");
+	    }
+	    
+	    System.out.println("Round " + (scoreCount + 1) + " sequence: " + colorOrder);
+	    
+	    // Show the sequence
+	    showSequence();
+	}
+    
+    private void showSequence() 
+    {
+        isShowingSequence = true;
+        sequenceIndex = 0;
+        
+        // Disable color buttons while showing sequence
+        setColorButtonsEnabled(false);
+        
+        // Create timer to show colors one by one
+        sequenceTimer = new Timer(1000, new ActionListener() 
+        {
+            @Override
+            public void actionPerformed(ActionEvent e) 
+            {
+                if(sequenceIndex < colorOrder.size()) 
+                {
+                    // Show current color
+                    String currentColor = colorOrder.get(sequenceIndex);
+                    
+                    if(currentColor.equals("r")) 
+                    {
+                        colorFrame.setBackground(Color.RED);
+                    }
+                    else if(currentColor.equals("b")) 
+                    {
+                        colorFrame.setBackground(Color.BLUE);
+                    }
+                    else if(currentColor.equals("g")) 
+                    {
+                        colorFrame.setBackground(Color.GREEN);
+                    }
+                    else if(currentColor.equals("y")) 
+                    {
+                        colorFrame.setBackground(Color.YELLOW);
+                    }
+                    
+                    sequenceIndex++;
+                } 
+                else 
+                {
+                    // Sequence complete
+                    sequenceTimer.stop();
+                    colorFrame.setBackground(Color.BLACK);
+                    
+                    // Clear player input from previous round
+                    playerInput.clear();
+                    userPattern.setText("");
+                    
+                    // Enable buttons for player input
+                    isShowingSequence = false;
+                    setColorButtonsEnabled(true);
+                }
+            }
+        });
+        
+        sequenceTimer.start();
+    }
+    
+    private void handlePlayerInput(String color) 
+    {
+        // Adding to player's input
+        playerInput.add(color);
+        
+        // Updating display
+        String displayText = "";
+        for(String c : playerInput) 
+        {
+            if(!displayText.isEmpty()) displayText += "-";
+            displayText += c;
+        }
+        userPattern.setText(displayText);
+        
+        // Check if input is correct
+        int currentIndex = playerInput.size() - 1;
+        if(currentIndex < colorOrder.size()) 
+        {
+            if(playerInput.get(currentIndex).equals(colorOrder.get(currentIndex))) 
+            {
+                // Checking each user input if they are correct
+                if(playerInput.size() == colorOrder.size()) 
+                {
+                    scoreCount++;
+                    score.setText("Score: " + scoreCount);
+                    
+                    // Disable buttons and prepare for next round
+                    setColorButtonsEnabled(false);
+                    userPattern.setText("Correct! Next round:");
+                    
+                    // Starting next round after delay
+                    Timer nextRoundTimer = new Timer(1500, new ActionListener() 
+                    {
+                        @Override
+                        public void actionPerformed(ActionEvent e) 
+                        {
+                            startNewRound();
+                        }
+                    });
+                    nextRoundTimer.setRepeats(false);
+                    nextRoundTimer.start();
+                }
+            } 
+            else 
+            {
+                // Wrong input
+                gameOver();
+            }
+        }
+    }
+    
+    private void gameOver() 
+    {
+        gamePhase = 2;
+        
+        // Update end screen
+        userPerformance.setText("Score: " + scoreCount);
+        
+        // Switch to end screen
+        gameScreen.setVisible(false);
+        remove(gameScreen);
+        add(endScreen);
+        endScreen.setVisible(true);
+        
+        // Add action listener to enter button
+        enter.removeActionListener(this);
+        enter.addActionListener(this);
+        
+        revalidate();
+        repaint();
+    }
+    
+    //Enabling buttons again
+    private void setColorButtonsEnabled(boolean enabled) 
+    {
+        red.setEnabled(enabled);
+        blue.setEnabled(enabled);
+        green.setEnabled(enabled);
+        yellow.setEnabled(enabled);
+    }
+    
+    public static void main(String args[]) 
+    {
+        MemorySequenceGame msg = new MemorySequenceGame();
+        msg.setVisible(true);
+    }
+}
